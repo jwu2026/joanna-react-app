@@ -1,0 +1,82 @@
+.home-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  padding: 2rem;
+}
+
+.button-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 2rem;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.data-button {
+  display: block;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(100, 108, 255, 0.3);
+  border-radius: 16px;
+  padding: 2.5rem;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+
+.data-button:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 24px rgba(100, 108, 255, 0.3);
+  border-color: #646cff;
+  background: rgba(100, 108, 255, 0.1);
+}
+
+.covid-button:hover {
+  box-shadow: 0 8px 24px rgba(255, 87, 87, 0.3);
+  border-color: #ff5757;
+  background: rgba(255, 87, 87, 0.1);
+}
+
+.button-content {
+  text-align: center;
+}
+
+.button-content h2 {
+  margin: 0 0 1rem 0;
+  color: #646cff;
+  font-size: 1.8em;
+  font-weight: 600;
+}
+
+.covid-button .button-content h2 {
+  color: #ff5757;
+}
+
+.button-content p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.6;
+  font-size: 1.05em;
+}
+
+@media (max-width: 768px) {
+  .button-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .data-button {
+    padding: 2rem;
+  }
+
+  .button-content h2 {
+    font-size: 1.5em;
+  }
+
+  .button-content p {
+    font-size: 1em;
+  }
+}
