@@ -61,9 +61,9 @@ export default function CovidDeathsData() {
   return (
     <div className="data-container">
       <div style={{ marginBottom: "2rem", textAlign: "center" }}>
-        <Link to="/" style={{ 
-          color: "#ff5757", 
-          textDecoration: "none", 
+        <Link to="/" style={{
+          color: "#ff5757",
+          textDecoration: "none",
           fontSize: "1.1em",
           display: "inline-block",
           padding: "0.5rem 1rem",

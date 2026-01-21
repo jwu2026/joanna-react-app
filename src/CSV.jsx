@@ -1,6 +1,55 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Papa from "papaparse";
 import "./CSV.css";
+
+const parseNumber = (value) => {
+  if (value === null || value === undefined) {
+    return NaN;
+  }
+  const cleaned = String(value).replace(/,/g, "").trim();
+  if (cleaned === "") {
+    return NaN;
+  }
+  return Number(cleaned);
+};
+
+const buildMentalHealthChartData = (data) => {
+  const stateMap = new Map();
+  data.forEach((row) => {
+    const state = row.State?.trim();
+    const value = parseNumber(row.Value);
+    if (!state || state === "United States" || Number.isNaN(value)) {
+      return;
+    }
+    const current = stateMap.get(state) || { sum: 0, count: 0 };
+    stateMap.set(state, { sum: current.sum + value, count: current.count + 1 });
+  });
+
+  return Array.from(stateMap.entries())
+    .map(([state, stats]) => ({
+      label: state,
+      value: stats.count ? stats.sum / stats.count : 0,
+    }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
+};
+
+const buildCovidChartData = (data) => {
+  const ageMap = new Map();
+  data.forEach((row) => {
+    const ageGroup = row["Age Group"]?.trim();
+    const deaths = parseNumber(row["COVID-19 Deaths"]);
+    if (!ageGroup || Number.isNaN(deaths)) {
+      return;
+    }
+    ageMap.set(ageGroup, (ageMap.get(ageGroup) || 0) + deaths);
+  });
+
+  return Array.from(ageMap.entries())
+    .map(([ageGroup, totalDeaths]) => ({ label: ageGroup, value: totalDeaths }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
+};
 
 export default function CSV() {
   const [mentalHealth, setMentalHealth] = useState([]);
@@ -9,6 +58,8 @@ export default function CSV() {
   const [error, setError] = useState("");
   const [mentalHealthStats, setMentalHealthStats] = useState(null);
   const [covidStats, setCovidStats] = useState(null);
+  const [mentalHealthChart, setMentalHealthChart] = useState([]);
+  const [covidChart, setCovidChart] = useState([]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -25,8 +76,8 @@ export default function CSV() {
 
         // Calculate Mental Health Stats
         const validValues = mentalHealthData
-          .map(row => parseFloat(row.Value))
-          .filter(val => !isNaN(val));
+          .map((row) => parseNumber(row.Value))
+          .filter((val) => !Number.isNaN(val));
         if (validValues.length > 0) {
           setMentalHealthStats({
             total: mentalHealthData.length,
@@ -35,6 +86,7 @@ export default function CSV() {
             maxValue: Math.max(...validValues).toFixed(2),
           });
         }
+        setMentalHealthChart(buildMentalHealthChartData(mentalHealthData));
 
         // Load COVID Deaths Data
         const covidRes = await fetch("/data/Provisional_COVID-19_Deaths_by_Sex_and_Age.csv");
@@ -48,8 +100,8 @@ export default function CSV() {
 
         // Calculate COVID Stats
         const covidDeathsNums = covidData
-          .map(row => parseInt(row["COVID-19 Deaths"]) || 0)
-          .filter(val => !isNaN(val));
+          .map((row) => parseNumber(row["COVID-19 Deaths"]))
+          .filter((val) => !Number.isNaN(val));
         if (covidDeathsNums.length > 0) {
           const totalDeaths = covidDeathsNums.reduce((a, b) => a + b, 0);
           setCovidStats({
@@ -58,6 +110,7 @@ export default function CSV() {
             avgDeaths: Math.round(totalDeaths / covidDeathsNums.length).toLocaleString(),
           });
         }
+        setCovidChart(buildCovidChartData(covidData));
 
         setLoading(false);
       } catch (err) {
@@ -68,6 +121,15 @@ export default function CSV() {
 
     loadData();
   }, []);
+
+  const mentalHealthMax = useMemo(
+    () => Math.max(...mentalHealthChart.map((item) => item.value), 0),
+    [mentalHealthChart]
+  );
+  const covidMax = useMemo(
+    () => Math.max(...covidChart.map((item) => item.value), 0),
+    [covidChart]
+  );
 
   if (loading) {
     return (
@@ -90,6 +152,28 @@ export default function CSV() {
           <h2>Mental Health Care in the Last 4 Weeks</h2>
           <p className="data-source">Source: <a href="https://data.gov" target="_blank" rel="noopener noreferrer">data.gov</a></p>
         </div>
+
+        {mentalHealthChart.length > 0 && (
+          <div className="chart-container">
+            <h3 className="chart-title">Average Mental Health Care Value (%) by State (Top 10)</h3>
+            <div className="bar-chart">
+              {mentalHealthChart.map((item) => (
+                <div className="bar-row" key={item.label}>
+                  <div className="bar-label">{item.label}</div>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill"
+                      style={{
+                        width: `${mentalHealthMax ? (item.value / mentalHealthMax) * 100 : 0}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="bar-value">{item.value.toFixed(1)}%</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         
         {mentalHealthStats && (
           <div className="stats-grid">
@@ -150,6 +234,26 @@ export default function CSV() {
           <p className="data-source">Source: <a href="https://data.gov" target="_blank" rel="noopener noreferrer">data.gov</a></p>
         </div>
 
+        {covidChart.length > 0 && (
+          <div className="chart-container">
+            <h3 className="chart-title">Total COVID-19 Deaths by Age Group (Top 10)</h3>
+            <div className="bar-chart">
+              {covidChart.map((item) => (
+                <div className="bar-row" key={item.label}>
+                  <div className="bar-label">{item.label}</div>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill covid"
+                      style={{ width: `${covidMax ? (item.value / covidMax) * 100 : 0}%` }}
+                    />
+                  </div>
+                  <div className="bar-value">{item.value.toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {covidStats && (
           <div className="stats-grid">
             <div className="stat-card highlight">
@@ -185,8 +289,8 @@ export default function CSV() {
                   <td>{row.State || "N/A"}</td>
                   <td>{row.Sex || "N/A"}</td>
                   <td>{row["Age Group"] || "N/A"}</td>
-                  <td className="value-cell">{parseInt(row["COVID-19 Deaths"] || 0).toLocaleString()}</td>
-                  <td>{parseInt(row["Total Deaths"] || 0).toLocaleString()}</td>
+                  <td className="value-cell">{parseNumber(row["COVID-19 Deaths"] || 0).toLocaleString()}</td>
+                  <td>{parseNumber(row["Total Deaths"] || 0).toLocaleString()}</td>
                   <td>{row["Start Date"]} - {row["End Date"]}</td>
                 </tr>
               ))}
